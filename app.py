@@ -8,12 +8,12 @@ Gamepad (Xbox names; PS5: Cross=A, Circle=B, Square=X, Triangle=Y, Share=Back, O
   RT / LT             accelerate / decelerate   Left stick X   change lane (4 lanes)
                       (releasing holds speed)  D-pad up/down  speed limit +/- 100
   LB / RB, D-pad L/R  snap one lane
-  X                   hold fire / tap           A              powerup (hold/tap)
+  X                   fire weapon               A              u-turn (toggle)
   B                   emergency stop            Y              unused in a race
   Start               next / start              Back           back / quit
   Back / View         garage -> cars            LT + L-stick   settings (lobby)
 
-Keyboard:  W/S accelerate/decelerate (holds)  A/D steer  Q/E lane  F weapon  U powerup  Space stop
+Keyboard:  W/S accelerate/decelerate (holds)  A/D steer  Q/E lane  F weapon  U u-turn  Space stop
            +/- limit   Enter claim/equip   Tab AI/park   T scan track   Esc back/quit
 """
 from __future__ import annotations
@@ -53,10 +53,10 @@ PAIRING, SCANNING, GRID, READY, COUNTDOWN, RACE = "pairing", "scanning", "grid",
 CONTROLS_CARS = "A/Enter choose · B release · X/Tab AI · Y/T scan"
 CONTROLS_GARAGE = "A/Enter equip · Up/Down slot · Left/Right item"
 CONTROLS_RACE = ("pad: R2 gas · L2 brake · stick lanes\n"
-                 "X hold fire · A powerup · B stop\n"
+                 "X weapon · A u-turn · B stop\n"
                  "key: W/S · A/D · Q/E · F/U · Space · Esc")
 CONTROLS_RACE_NO_WEAPON = ("pad: R2 gas · L2 brake · stick lanes\n"
-                           "A powerup · B stop · Back: lobby\n"
+                           "A u-turn · B stop · Back: lobby\n"
                            "key: W/S · A/D · Q/E · U · Space · Esc")
 
 
@@ -819,7 +819,7 @@ def parse_args(argv=None):
     ap.add_argument("--keyboard-only", action="store_true", help="ignore gamepads")
     ap.add_argument("--ai-difficulty", choices=("easy", "normal", "hard", "extreme"), default="normal", help="initial AI level for every car")
     ap.add_argument("--no-ai", action="store_true", help="unclaimed cars stay parked instead of being driven by AI")
-    ap.add_argument("--mode", choices=["battle", "race"], default="battle", help="battle = weapons and kills; race = laps only (default battle)")
+    ap.add_argument("--mode", choices=["battle", "race"], default="battle", help="battle = weapons, lives and kills; race = laps only (default battle)")
     ap.add_argument("--laps", type=int, default=5, help="race mode: laps to win (default 5)")
     ap.add_argument("--ai-speed", type=int, default=None, help="override AI normal straight speed mm/s (default: scales with car limit; Hard uses full limit)")
     ap.add_argument("--accel", type=int, default=450, help="acceleration mm/s^2 (default 450, matching the player ramp; higher may reboot weak batteries)")

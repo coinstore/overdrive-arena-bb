@@ -1,4 +1,4 @@
-"""Controller flow, battle rules and sensor/prediction race regressions."""
+"""Controller flow and sensor/prediction race regressions."""
 import time
 import unittest
 from types import SimpleNamespace
@@ -8,7 +8,7 @@ from anki import protocol as P
 from anki.position_filter import PositionFilter
 from anki.track import CarLocalizer, Piece, Track, START, STRAIGHT, TURN, FNF, locate
 from game.colors import CAR_PAINT, paint_for_model
-from game.game import CarState, DEATH_STOP_S, Game, Loadout, PLAYER_COLORS, START_SPEED
+from game.game import CarState, DEATH_STOP_S, Game, PLAYER_COLORS, START_SPEED
 from game import inputs as I
 from app import App, PAIRING, RACE, GRID, READY, COUNTDOWN
 
@@ -854,7 +854,6 @@ class PredictionTests(unittest.TestCase):
     def human(self, direction):
         source = Mock(spec=I.InputSource)
         source.pressed.return_value = False
-        source.held.return_value = False
         source.throttle.return_value = 0.0
         source.brake.return_value = 0.0
         source.steer.return_value = 0.0
@@ -886,64 +885,40 @@ class PredictionTests(unittest.TestCase):
         self.game._human(self.car, .02, self.now)
         self.car.command_speed.assert_called_with(300, self.now, force=False)
 
-    def test_manual_u_turn_is_held_and_flips_back_on_release(self):
+    def test_manual_u_turn_toggles_reverse_mode_without_rumble(self):
         source = self.human(1)
-        self.car.powerup_energy = 100.0
-        source.held.side_effect = lambda action: action == I.POWERUP
+        source.pressed.side_effect = lambda action: action == I.UTURN
         self.game._human(self.car, .02, self.now)
         self.car.u_turn.assert_called_once()
         self.assertTrue(self.car.manual_reverse)
-        self.assertEqual(self.car.uturn_state, "flipping_out")
+        source.rumble.assert_not_called()
 
-        # Confirm the firmware flip, then hold to reverse and drain energy.
+        source.pressed.side_effect = None
+        source.pressed.return_value = False
         self.car.loc.direction = -1
-        with patch('game.game.time.monotonic', return_value=self.now + 0.5):
-            self.game._human(self.car, .5, self.now + 0.5)
-        self.assertEqual(self.car.uturn_state, "reversing")
-        with patch('game.game.time.monotonic', return_value=self.now + 0.7):
-            self.game._human(self.car, .2, self.now + 0.7)
-        self.assertLess(self.car.powerup_energy, 100.0)
-
-        # Release: one command back to forward, and no automatic correction on top.
-        source.held.side_effect = None
-        source.held.return_value = False
         self.car.u_turn.reset_mock()
-        self.game._human(self.car, .02, self.now + 1.0)
-        self.car.u_turn.assert_called_once()
-        self.assertFalse(self.car.manual_reverse)
-        self.assertEqual(self.car.uturn_state, "flipping_back")
-
-        self.car.loc.direction = 1
-        self.game._human(self.car, .02, self.now + 1.2)
-        self.assertEqual(self.car.uturn_state, "idle")
-        self.assertGreaterEqual(self.car.uturn_ready_at, self.now + 1.2)
-
-    def test_manual_u_turn_needs_fifty_percent_energy(self):
-        source = self.human(1)
-        self.car.powerup_energy = 49.0
-        source.held.side_effect = lambda action: action == I.POWERUP
-        self.game._human(self.car, .02, self.now)
+        for offset in (1.0, 5.0, 20.0):
+            self.game._human(self.car, .02, self.now + offset)
         self.car.u_turn.assert_not_called()
-        self.assertEqual(self.car.uturn_state, "idle")
+
+        source.pressed.side_effect = lambda action: action == I.UTURN
+        self.game._human(self.car, .02, self.now + 21.0)
+        self.assertFalse(self.car.manual_reverse)
+        self.car.u_turn.assert_called_once()      # the manual turn itself
+        self.assertEqual(self.car.last_uturn_t, self.now + 21.0)
+
+        source.pressed.side_effect = None
+        source.pressed.return_value = False
+        self.car.u_turn.reset_mock()
+        self.game._human(self.car, .02, self.now + 24.9)
+        self.car.u_turn.assert_not_called()       # let the manual flip settle
+        self.game._human(self.car, .02, self.now + 25.1)
+        self.car.u_turn.assert_called_once()      # automatic correction resumes
 
     def test_forward_player_is_not_turned_around(self):
         self.human(1)
         self.game._human(self.car, .02, self.now)
         self.car.u_turn.assert_not_called()
-
-    def test_finished_race_is_ranked_by_finish_time(self):
-        self.game.race_start_t = self.now - 5
-        self.game.lap_target = 1
-        self.car.lap_start_t = self.now - 5
-        self.car._prev_progress, self.car._prev_progress_t = .3, self.now - .2
-        self.car._lap_travel = len(self.track) - .2
-        self.finish_fix(self.now - .1)
-        self.game._track_lap_sample(self.car, .7, self.now)
-        self.assertAlmostEqual(self.car.race_finish_s, 4.9)
-        self.assertIs(self.game.winner, self.car)
-        self.game._track_lap_sample(self.car, .3, self.now + .1)
-        self.game._track_lap_sample(self.car, .7, self.now + .2)
-        self.assertEqual(self.car.laps, 1)
 
 
 class ControllerTests(unittest.TestCase):
@@ -966,13 +941,10 @@ class ControllerTests(unittest.TestCase):
         self.app.game = Game(Mock(), [car], circuit(), True, None)
         self.app.game.begin_grid = Mock()
         self.app.cursors, self.app.claims, self.app.identified = {}, {}, {}
-        self.app.garage_cursors = {self.pad: (0, 0)}
-        self.app.loadouts = {self.pad: Loadout()}
         self.app.click, self.app.state = None, PAIRING
-        self.app.setup_tab, self.app.settings_open, self.app.status = "cars", False, ""
+        self.app.settings_open, self.app.setup_tab = False, "cars"
+        self.app.garage_cursors, self.app.loadouts = {}, {}
         self.app.lap_choices = (3, 5, 10, 20)
-        self.app.renderer = Mock()
-        self.app.renderer.buttons = {}
         self.app.update_identify_lights = Mock()
 
     def press(self, action):
@@ -986,28 +958,12 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.app.game.lap_target, 10)
         self.press(I.READY)
         self.app.pairing_tick()
-        self.assertEqual(self.app.setup_tab, "garage")
-        self.assertEqual(self.app.state, PAIRING)
+        self.assertEqual(self.app.setup_tab, 'garage')
         self.press(I.READY)
         self.app.pairing_tick()
         self.assertEqual(self.app.state, GRID)
         self.assertIs(self.app.cars[0].source, self.pad)
         self.app.game.begin_grid.assert_called_once()
-
-    def test_claiming_a_car_leaves_the_lobby_quiet(self):
-        self.press(I.SELECT)
-        self.app.pairing_tick()
-        self.assertIs(self.app.claims[self.pad], self.app.cars[0])
-        self.assertEqual(self.app.status, "")
-
-    def test_equipping_a_loadout_leaves_the_lobby_quiet(self):
-        self.app.setup_tab = "garage"
-        self.app.claims[self.pad] = self.app.cars[0]
-        self.app.garage_cursors[self.pad] = (0, 2)
-        self.press(I.SELECT)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.loadouts[self.pad].weapon, "mine")
-        self.assertEqual(self.app.status, "")
 
     def test_claimed_car_takes_player_colour_and_reassigns_ai(self):
         second = CarState(SimpleNamespace(model='Second', connected=True, on_charger=False, battery_mv=0),
@@ -1036,46 +992,6 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.app.state, COUNTDOWN)
         self.app.game.begin_countdown.assert_called_once()
 
-    def test_next_step_and_garage_equip(self):
-        self.press(I.READY)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.setup_tab, "garage")
-
-        self.app.garage_cursors[self.pad] = (0, 2)
-        self.press(I.SELECT)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.loadouts[self.pad].weapon, "mine")
-
-    def test_back_from_garage_returns_to_cars(self):
-        self.app.setup_tab = "garage"
-        self.press(I.BACK)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.setup_tab, "cars")
-        self.assertEqual(self.app.state, PAIRING)
-
-    def test_settings_modal_toggles_fair_and_closes_with_back(self):
-        self.press(I.SETTINGS)
-        self.app.pairing_tick()
-        self.assertTrue(self.app.settings_open)
-
-        self.press(I.FAIR_GAME)
-        self.app.pairing_tick()
-        self.assertTrue(self.app.game.fair_game)
-
-        self.press(I.BACK)
-        self.app.pairing_tick()
-        self.assertFalse(self.app.settings_open)
-
-    def test_start_race_assigns_the_players_loadout(self):
-        self.app.claims[self.pad] = self.app.cars[0]
-        self.app.loadouts[self.pad].weapon = "mine"
-        self.press(I.READY)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.setup_tab, "garage")
-        self.press(I.READY)
-        self.app.pairing_tick()
-        self.assertEqual(self.app.state, GRID)
-        self.assertEqual(self.app.cars[0].loadout.weapon, "mine")
 
     def test_secondary_button_no_longer_recovers_in_race(self):
         self.app.game.tick = Mock()

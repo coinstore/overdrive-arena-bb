@@ -376,14 +376,6 @@ class MapView:
             pygame.draw.circle(screen, (60, 25, 10), (x, y), 3)
             pygame.draw.circle(screen, m.owner.color, (x, y), 9, 1)
 
-        # hook cables
-        for t in game.tethers:
-            a = self.to_screen(t.x0, t.y0)
-            b = self.to_screen(t.x1, t.y1)
-            pygame.draw.line(screen, (80, 60, 20), a, b, 4)
-            pygame.draw.line(screen, t.color, a, b, 2)
-            glow(screen, b, 10, t.color, 0.7)
-
         # trails
         for c in game.cars:
             v = self.views.setdefault(c.index, CarView())
@@ -687,19 +679,8 @@ class Renderer:
     def draw_pixel_icon(self, kind: str, cx: int, cy: int, color, scale: int = 3) -> None:
         px = pygame.Surface((12, 12), pygame.SRCALPHA)
         dark = (14, 15, 20)
-        metal = (174, 184, 202)
         light = (235, 243, 255)
-        if kind == "sniper":
-            pygame.draw.rect(px, dark, (1, 7, 4, 3))
-            pygame.draw.rect(px, (118, 78, 46), (2, 7, 2, 2))
-            pygame.draw.rect(px, dark, (4, 5, 7, 2))
-            pygame.draw.rect(px, metal, (5, 5, 6, 1))
-            pygame.draw.rect(px, dark, (5, 2, 4, 3))
-            pygame.draw.rect(px, (80, 220, 255), (6, 3, 2, 1))
-            pygame.draw.rect(px, (255, 200, 40), (10, 4, 2, 4))
-            pygame.draw.rect(px, (255, 120, 30), (11, 5, 1, 2))
-            pygame.draw.rect(px, (255, 70, 70), (9, 5, 1, 2))
-        elif kind == "blaster":
+        if kind == "blaster":
             pygame.draw.rect(px, dark, (2, 4, 8, 5))
             pygame.draw.rect(px, (60, 190, 255), (3, 5, 7, 2))
             pygame.draw.rect(px, (150, 240, 255), (4, 5, 3, 1))
@@ -721,25 +702,6 @@ class Renderer:
             pygame.draw.polygon(px, (255, 220, 60),
                                 [(8, 6), (11, 8), (8, 10)])
             pygame.draw.rect(px, light, (4, 3, 2, 1))
-        elif kind == "hook":
-            pygame.draw.lines(px, (255, 220, 80), False,
-                              [(1, 2), (3, 5), (6, 4), (8, 7)], 1)
-            pygame.draw.lines(px, (255, 160, 40), False,
-                              [(8, 7), (9, 9), (7, 10)], 1)
-            pygame.draw.rect(px, (255, 245, 150), (9, 8, 2, 2))
-            pygame.draw.rect(px, (255, 90, 70), (2, 3, 1, 1))
-        elif kind == "anchor":
-            pygame.draw.rect(px, (120, 190, 255), (5, 2, 2, 8))
-            pygame.draw.rect(px, (120, 190, 255), (3, 4, 6, 1))
-            pygame.draw.lines(px, (120, 190, 255), False,
-                              [(2, 8), (4, 10), (8, 10), (10, 8)], 1)
-            pygame.draw.circle(px, (255, 220, 90), (6, 2), 1)
-        elif kind == "booster":
-            pygame.draw.polygon(px, (255, 160, 40),
-                                [(7, 1), (4, 5), (6, 5), (5, 8), (8, 5), (6, 5)])
-            pygame.draw.polygon(px, (255, 240, 120),
-                                [(7, 3), (5, 6), (6, 6), (6, 8), (8, 5)])
-            pygame.draw.rect(px, (90, 190, 255), (5, 8, 4, 2))
         else:
             pygame.draw.rect(px, color, (3, 3, 6, 6), border_radius=2)
         img = pygame.transform.scale(px, (12 * scale, 12 * scale))
@@ -1050,16 +1012,6 @@ class Renderer:
             return label, col
         if now < c.boost_until:
             return "BOOST", OK
-        if now < c.blaster_overheated_until:
-            return "OVERHEAT", BAD
-        if c.booster_active:
-            return "BOOSTER", OK
-        if c.anchor_active:
-            return "ANCHOR", WARN
-        if c.uturn_state in ("flipping_out", "flipping_back"):
-            return "TURNING", WARN
-        if c.uturn_state == "reversing":
-            return "REVERSING", WARN
         if c.ai_track_recovery:
             return ("FINDING TRACK" if c.ai_track_recovery == "searching" else "NUDGE TO RESUME"), WARN
         return None
@@ -1177,13 +1129,10 @@ class Renderer:
         row %= len(sections)
         col %= len(sections[row][1])
         cursor = (row, col)
-        icons = {"sniper": "sniper", "blaster": "blaster", "mine": "mine",
-                 "uturn": "uturn", "hook": "hook", "anchor": "anchor", "booster": "booster"}
-        names = {"sniper": "SNIPER", "blaster": "BLASTER", "mine": "MINE",
-                 "uturn": "U-TURN", "hook": "HOOK", "anchor": "ANCHOR", "booster": "BOOSTER"}
-        stats = {"sniper": "LONG SHOT", "blaster": "SPREAD · 500 MM", "mine": "LANE TRAP",
-                 "uturn": "HOLD · REVERSE", "hook": "HOLD · SLOW", "anchor": "HOLD · STOP",
-                 "booster": "HOLD · 160%"}
+        icons = {"blaster": "blaster", "mine": "mine", "uturn": "uturn"}
+        names = {"blaster": "BLASTER", "mine": "MINE", "uturn": "U-TURN"}
+        stats = {"blaster": "20 DMG · 1.0 S", "mine": "35 DMG · 4.0 S",
+                 "uturn": "180° TURN"}
         tile_h = 104 if box.height >= 400 else 50
         compact = box.height < 400
         board = pygame.Rect(box.x + 14, y - 2, box.width - 28,

@@ -84,20 +84,20 @@ def main(out_dir: Path):
         for c in cars:
             if c.loc:
                 c.loc.advance(0.05)
-        r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A powerup · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc")
+        r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A u-turn · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc")
         time.sleep(0.02)
     pygame.image.save(screen, str(out_dir / "render_race.png"))
     game.winner = cars[0]
-    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A powerup · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="X52 WINS",
+    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A u-turn · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="X52 WINS",
                 sub="3 kills  -  Start / Options: battle again  -  Back: menu")
     pygame.image.save(screen, str(out_dir / "render_race_win.png"))
     game.winner = None
     game.phase = "grid"
     cars[0].grid_state, cars[1].grid_state, cars[2].grid_state = "placed", "driving", "off track"
-    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A powerup · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="TO THE START LINE  1/3", sub="cars drive themselves to the grid  -  Back / Esc cancels")
+    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A u-turn · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="TO THE START LINE  1/3", sub="cars drive themselves to the grid  -  Back / Esc cancels")
     pygame.image.save(screen, str(out_dir / "render_grid.png"))
     game.phase = "countdown"
-    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A powerup · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="2", sub="get ready")
+    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A u-turn · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc", overlay="2", sub="get ready")
     pygame.image.save(screen, str(out_dir / "render_countdown.png"))
     game.phase = "race"
     game.mode = "race"; game.lap_target = 5
@@ -106,7 +106,7 @@ def main(out_dir: Path):
         pad = Keyboard()
         pad.short, pad.name = f"P{i + 1}", "Wireless Controller"
         c.source = pad
-    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A powerup · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc")
+    r.draw_race(game, "pad: R2 gas · L2 brake · stick lanes\nX weapon · A u-turn · B stop\nkey: W/S · A/D · Q/E · F/U · Space · Esc")
     pygame.image.save(screen, str(out_dir / "render_racemode.png"))
     loadouts = {kb: Loadout()}
     r.draw_lobby(game, [kb], {kb: 1}, {}, loadouts, {kb: (0, 0)}, "cars", False,
